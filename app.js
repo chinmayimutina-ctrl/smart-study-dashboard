@@ -51,3 +51,61 @@ let tasks = loadTasks();
 let editingId = null;              // null = adding, otherwise the id being edited
 let statusFilter = 'all';          // 'all' | 'pending' | 'completed'
 let aiMode = 'summary';            // 'summary' | 'quiz' | 'study-plan'
+
+/* ---------- Filtering: one place, array.filter() ---------- */
+function visibleTasks() {
+  const q = searchInput.value.trim().toLowerCase();
+  return tasks.filter((t) => {
+    const okStatus = statusFilter === 'all' || (statusFilter === 'completed' ? t.done : !t.done);
+    const okPriority = priorityFilter.value === 'all' || t.priority === priorityFilter.value;
+    const okSearch = !q || t.title.toLowerCase().includes(q);
+    return okStatus && okPriority && okSearch;
+  });
+}
+
+/* ---------- Render: state -> DOM (rebuilt on every change) ---------- */
+const priorityBadge = { High: 'b-high', Medium: 'b-med', Low: 'b-low' };
+
+function renderTasks() {
+  const list = visibleTasks();
+  taskList.innerHTML = '';
+
+  list.forEach((task) => {
+    const li = document.createElement('li');
+    li.className = 'task' + (task.done ? ' done' : '');
+
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = task.done;
+    checkbox.setAttribute('aria-label', `Mark "${task.title}" ${task.done ? 'pending' : 'completed'}`);
+    checkbox.addEventListener('change', () => toggleTask(task.id));
+
+    const body = document.createElement('div');
+    body.className = 't';
+    const title = document.createElement('b');
+    title.textContent = task.title;             // textContent, never innerHTML with user text
+    const meta = document.createElement('small');
+    meta.textContent = `📅 Due: ${task.due || '—'}`;
+    body.append(title, meta);
+
+    const badge = document.createElement('span');
+    badge.className = 'badge ' + (task.done ? 'b-done' : priorityBadge[task.priority] || 'b-med');
+    badge.textContent = task.done ? 'Completed' : task.priority;
+
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button'; editBtn.className = 'icon-btn'; editBtn.textContent = '✏️';
+    editBtn.setAttribute('aria-label', `Edit ${task.title}`);
+    editBtn.addEventListener('click', () => startEdit(task.id));
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button'; delBtn.className = 'icon-btn'; delBtn.textContent = '🗑️';
+    delBtn.setAttribute('aria-label', `Delete ${task.title}`);
+    delBtn.addEventListener('click', () => deleteTask(task.id));
+
+    li.append(checkbox, body, badge, editBtn, delBtn);
+    taskList.appendChild(li);
+  });
+
+  emptyState.hidden = list.length !== 0;
+  renderProgress();
+}
